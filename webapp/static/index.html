@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NBTApps Web</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-badge">NBT</div>
+        <div>
+          <div class="brand-title">NBTApps</div>
+          <div class="brand-sub">Head Unit Controller</div>
+        </div>
+      </div>
+
+      <div id="conn-pill" class="conn-pill disconnected">
+        <span class="dot"></span>
+        <span id="conn-pill-text">Disconnected</span>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-btn active" data-tab="overview">Head Unit</button>
+        <button class="nav-btn" data-tab="catalogue">Catalogue</button>
+        <button class="nav-btn" data-tab="installed">Installed</button>
+        <button class="nav-btn" data-tab="checks">Checks</button>
+        <button class="nav-btn" data-tab="terminal">Terminal</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="btn-restart-hmi" class="btn btn-warn btn-block" disabled>Restart iDrive</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- OVERVIEW TAB -->
+      <section id="tab-overview" class="tab active">
+        <div class="page-head">
+          <h1>Head Unit</h1>
+          <button id="btn-refresh-overview" class="btn btn-ghost">Refresh</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">ENET / SSH Connection</div>
+          <form id="connect-form" class="form-grid">
+            <label>
+              <span>Head Unit IP</span>
+              <input id="inp-host" type="text" value="169.254.199.99" required />
+            </label>
+            <label>
+              <span>Username</span>
+              <input id="inp-user" type="text" value="root" required />
+            </label>
+            <label>
+              <span>Password</span>
+              <input id="inp-pass" type="password" placeholder="SSH root password" />
+            </label>
+            <label>
+              <span>SSH Key Path (optional)</span>
+              <input id="inp-key" type="text" placeholder="/path/to/id_rsa" />
+            </label>
+            <div class="form-actions">
+              <button id="btn-connect" type="submit" class="btn btn-primary">Connect</button>
+              <button id="btn-disconnect" type="button" class="btn btn-ghost" disabled>Disconnect</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="setup-banner" class="card banner hidden">
+          <div>
+            <div class="card-title">Set up iDrive Plugin &amp; Autostart</div>
+            <p class="muted">
+              The <strong>NBTApp</strong> iDrive menu plugin (<code>org.nbtapp.plugin</code>) is not installed yet.
+              Install it and enable autostart so the agent starts with the car and appears in Media/Radio.
+            </p>
+          </div>
+          <button id="btn-setup-plugin" class="btn btn-primary">Install Plugin &amp; Enable Autostart</button>
+        </div>
+
+        <div id="restart-banner" class="card banner warn hidden">
+          <div>
+            <div class="card-title">iDrive Restart Needed</div>
+            <p class="muted">A package change requires restarting iDrive for the head unit to load it.</p>
+          </div>
+          <button id="btn-banner-restart" class="btn btn-warn">Restart iDrive Now</button>
+        </div>
+
+        <div id="overview-grid" class="grid-2 hidden">
+          <div class="card">
+            <div class="card-title">Agent &amp; Profile</div>
+            <dl id="profile-dl" class="kv"></dl>
+            <div class="row-actions">
+              <button id="btn-start-agent" class="btn btn-ghost">Start Agent</button>
+              <button id="btn-stop-agent" class="btn btn-danger">Stop Agent</button>
+              <button id="btn-agent-logs" class="btn btn-ghost">Agent Logs</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Autostart &amp; Storage</div>
+            <div class="toggle-row">
+              <div>
+                <div class="strong">Start with the car</div>
+                <div id="autostart-sub" class="muted small">Loading...</div>
+              </div>
+              <label class="switch">
+                <input id="chk-autostart" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <dl id="storage-dl" class="kv" style="margin-top: 14px;"></dl>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Bluetooth Serial</div>
+            <dl id="serial-dl" class="kv"></dl>
+            <div class="row-actions">
+              <button id="btn-serial-reset" class="btn btn-ghost">Reset BT Link</button>
+              <button id="btn-serial-dial" class="btn btn-ghost">Dial Phones</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Paired Phones</div>
+            <div id="phones-list" class="list"></div>
+            <div class="row-actions">
+              <button id="btn-forget-all" class="btn btn-danger">Forget All Phones</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CATALOGUE TAB -->
+      <section id="tab-catalogue" class="tab">
+        <div class="page-head">
+          <h1>Catalogue</h1>
+          <div class="head-controls">
+            <input id="cat-search" type="search" placeholder="Search packages..." />
+            <label class="inline-check">
+              <input id="cat-prerelease" type="checkbox" checked />
+              <span>Pre-releases</span>
+            </label>
+            <button id="btn-refresh-cat" class="btn btn-ghost">Refresh</button>
+          </div>
+        </div>
+        <div id="cat-meta" class="muted small" style="margin-bottom: 12px;"></div>
+        <div id="cat-grid" class="pkg-grid"></div>
+      </section>
+
+      <!-- INSTALLED TAB -->
+      <section id="tab-installed" class="tab">
+        <div class="page-head">
+          <h1>Installed Packages</h1>
+          <button id="btn-refresh-installed" class="btn btn-ghost">Refresh</button>
+        </div>
+        <div id="installed-list" class="pkg-grid"></div>
+      </section>
+
+      <!-- CHECKS TAB -->
+      <section id="tab-checks" class="tab">
+        <div class="page-head">
+          <h1>Compatibility Checks</h1>
+          <button id="btn-run-checks" class="btn btn-primary">Run Checks</button>
+        </div>
+        <div id="checks-list" class="stack"></div>
+      </section>
+
+      <!-- TERMINAL TAB -->
+      <section id="tab-terminal" class="tab">
+        <div class="page-head">
+          <h1>Head Unit Terminal (hu-omap)</h1>
+          <div class="head-controls">
+            <button class="btn btn-ghost quick-cmd" data-cmd="cat /tmp/nbtapp/log/agent.log">agent.log</button>
+            <button class="btn btn-ghost quick-cmd" data-cmd="pidin arg | grep -E 'nbt|HmiMain'">processes</button>
+            <button id="btn-run-probe" class="btn btn-ghost">Run hu_probe</button>
+          </div>
+        </div>
+        <div class="card">
+          <form id="term-form" class="term-input-row">
+            <span class="prompt">hu-omap#</span>
+            <input id="term-cmd" type="text" placeholder="Enter command to run on hu-omap..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary">Run</button>
+          </form>
+          <pre id="term-out" class="terminal"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="modal-title">Details</h2>
+        <button id="modal-close" class="btn btn-ghost">Close</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden">
+    <span id="toast-msg" class="toast-msg"></span>
+    <button id="toast-close" class="toast-close" type="button" aria-label="Close">&times;</button>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -204,10 +204,97 @@ async function loadOverview() {
     });
 
     renderInstalled(pkgs);
+    loadCarConfig();
   } catch (e) {
     toast(e.message, true);
   }
 }
+
+async function loadCarConfig() {
+  try {
+    const cfg = await api("/api/headunit/config");
+    const disc = cfg.discovery || {};
+    const gw = disc.primary_gateway;
+    const fwBadge = cfg.firmware_supported === true
+      ? `<span class="badge ok">Supported</span>`
+      : (cfg.firmware_supported === false ? `<span class="badge warn">Untested</span>` : "");
+
+    $("#car-config-dl").innerHTML = `
+      <dt>NBTevo Firmware</dt><dd>${esc(cfg.firmware || "—")} ${fwBadge}</dd>
+      <dt>ZGW Detected</dt><dd>${gw ? `${esc(gw.ip)} (${esc(gw.diag_addr || "ZGW")} • MAC ${esc(gw.mac || "—")}${gw.vin ? ` • VIN ${esc(gw.vin)}` : ""})` : "Not detected (ensure ignition is on)"}</dd>
+      <dt>Saved Gateway IP</dt><dd>${esc(cfg.gateway_ip || "Not set (apps will try 169.254.21.3)")}</dd>
+      <dt>ID5 Config Files</dt><dd>${esc((cfg.id5_files || []).filter((f) => f !== "Plugins").join(", ") || "None")}</dd>
+    `;
+    if (cfg.gateway_ip) $("#inp-gw-ip").value = cfg.gateway_ip;
+    else if (gw && gw.ip) $("#inp-gw-ip").value = gw.ip;
+  } catch {}
+}
+
+$("#btn-detect-car").addEventListener("click", async () => {
+  const btn = $("#btn-detect-car");
+  const out = $("#detect-summary");
+  btn.disabled = true;
+  btn.textContent = "Scanning ENET...";
+  try {
+    const d = await api("/api/discover");
+    const gw = d.primary_gateway;
+    const parts = [
+      `ENET: ${d.enet_connected ? d.enet_ips.join(", ") : "No 169.254.x.x link"}`,
+      `Head Unit (${d.headunit_ip}): SSH ${d.headunit_ssh_open ? "open" : "closed/unreachable"}`,
+      gw ? `Gateway: ${gw.ip} (${gw.diag_addr || "ZGW"}${gw.vin ? `, VIN ${gw.vin}` : ""})` : "Gateway: no ZGW reply on UDP 6811",
+    ];
+    out.textContent = parts.join(" • ");
+    out.classList.remove("hidden");
+    if (d.headunit_ip) $("#inp-host").value = d.headunit_ip;
+    if (gw && gw.ip) $("#inp-gw-ip").value = gw.ip;
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Detect Car & Gateway";
+  }
+});
+
+$("#btn-auto-gw").addEventListener("click", async () => {
+  const btn = $("#btn-auto-gw");
+  btn.disabled = true;
+  btn.textContent = "Detecting...";
+  try {
+    const r = await api("/api/headunit/config/auto-configure", { method: "POST" });
+    toast(`Saved diagnostic gateway ${r.saved.gateway_ip} to /var/opt/hmi/data/ID5/gateway-ip.txt`);
+    loadCarConfig();
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Auto-Detect & Save Gateway";
+  }
+});
+
+$("#gateway-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("/api/headunit/config/gateway", {
+      method: "POST",
+      body: JSON.stringify({ gateway_ip: $("#inp-gw-ip").value.trim() }),
+    });
+    toast(`Saved gateway IP: ${r.gateway_ip}`);
+    loadCarConfig();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+$("#btn-clear-gw").addEventListener("click", async () => {
+  try {
+    await api("/api/headunit/config/gateway", { method: "POST", body: JSON.stringify({ gateway_ip: null }) });
+    $("#inp-gw-ip").value = "";
+    toast("Cleared gateway-ip.txt");
+    loadCarConfig();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
 
 $("#connect-form").addEventListener("submit", async (e) => {
   e.preventDefault();

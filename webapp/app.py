@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from .catalogue import CatalogueClient, CatalogueError, compare_semver
+from .discovery import discover_car_network, is_supported_nbtevo_firmware
 from .headunit import HeadUnitClient, HeadUnitError
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -78,6 +79,10 @@ class ForgetPhoneRequest(BaseModel):
 
 class TerminalRequest(BaseModel):
     command: str
+
+
+class GatewayConfigRequest(BaseModel):
+    gateway_ip: str | None = None
 
 
 # --- Frontend ---
@@ -400,5 +405,57 @@ async def terminal_probe():
     try:
         out = await asyncio.to_thread(headunit.run_probe)
         return {"output": out}
+    except Exception as exc:
+        raise _wrap_error(exc)
+
+
+# --- Car Discovery & Configuration ---
+
+
+@app.get("/api/discover")
+async def discover_car():
+    try:
+        return await asyncio.to_thread(discover_car_network)
+    except Exception as exc:
+        raise _wrap_error(exc)
+
+
+@app.get("/api/headunit/config")
+async def get_headunit_config():
+    try:
+        disc = await asyncio.to_thread(discover_car_network)
+        hu_cfg: dict[str, Any] = {}
+        if await asyncio.to_thread(headunit.is_connected):
+            hu_cfg = await asyncio.to_thread(headunit.get_car_config)
+        fw = hu_cfg.get("firmware")
+        return {
+            "discovery": disc,
+            "firmware": fw,
+            "firmware_supported": is_supported_nbtevo_firmware(fw),
+            "gateway_ip": hu_cfg.get("gateway_ip"),
+            "id5_files": hu_cfg.get("id5_files") or [],
+        }
+    except Exception as exc:
+        raise _wrap_error(exc)
+
+
+@app.post("/api/headunit/config/gateway")
+async def set_headunit_gateway(req: GatewayConfigRequest):
+    try:
+        return await asyncio.to_thread(headunit.set_gateway_ip, req.gateway_ip)
+    except Exception as exc:
+        raise _wrap_error(exc)
+
+
+@app.post("/api/headunit/config/auto-configure")
+async def auto_configure_headunit():
+    """Discover the BMW ZGW gateway via UDP 6811 and write /var/opt/hmi/data/ID5/gateway-ip.txt."""
+    try:
+        disc = await asyncio.to_thread(discover_car_network)
+        gw = disc.get("primary_gateway")
+        if not gw or not gw.get("ip"):
+            raise HeadUnitError("No BMW diagnostic gateway (ZGW) replied on UDP 6811. Make sure ignition is on and ENET is plugged in.")
+        saved = await asyncio.to_thread(headunit.set_gateway_ip, gw["ip"])
+        return {"ok": True, "gateway": gw, "saved": saved}
     except Exception as exc:
         raise _wrap_error(exc)

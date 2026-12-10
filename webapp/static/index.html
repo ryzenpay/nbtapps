@@ -65,8 +65,10 @@
             <div class="form-actions">
               <button id="btn-connect" type="submit" class="btn btn-primary">Connect</button>
               <button id="btn-disconnect" type="button" class="btn btn-ghost" disabled>Disconnect</button>
+              <button id="btn-detect-car" type="button" class="btn btn-ghost">Detect Car &amp; Gateway</button>
             </div>
           </form>
+          <div id="detect-summary" class="muted small hidden" style="margin-top:10px"></div>
         </div>
 
         <div id="setup-banner" class="card banner hidden">
@@ -128,6 +130,26 @@
             <div id="phones-list" class="list"></div>
             <div class="row-actions">
               <button id="btn-forget-all" class="btn btn-danger">Forget All Phones</button>
+            </div>
+          </div>
+
+          <div class="card" style="grid-column: 1 / -1;">
+            <div class="card-title">Car Detection, Gateway &amp; App Config</div>
+            <dl id="car-config-dl" class="kv"></dl>
+            <form id="gateway-form" class="form-grid" style="margin-top:12px">
+              <label>
+                <span>Diagnostic Gateway IP (<code>/var/opt/hmi/data/ID5/gateway-ip.txt</code>)</span>
+                <input id="inp-gw-ip" type="text" placeholder="e.g. 169.254.46.4" />
+              </label>
+              <div class="form-actions">
+                <button id="btn-auto-gw" type="button" class="btn btn-primary">Auto-Detect &amp; Save Gateway</button>
+                <button id="btn-save-gw" type="submit" class="btn btn-ghost">Save IP</button>
+                <button id="btn-clear-gw" type="button" class="btn btn-danger">Clear</button>
+              </div>
+            </form>
+            <div class="muted small" style="margin-top:10px">
+              <strong>Units (°C / °F, km/h / mph, bar / psi):</strong>
+              In <strong>BoostDeck</strong> and <strong>WarmDeck</strong>, press the physical <strong>OPTION</strong> button on your iDrive controller while inside the app to switch temperature, pressure, and speed units (saved automatically across restarts).
             </div>
           </div>
         </div>

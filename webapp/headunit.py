@@ -490,3 +490,50 @@ class HeadUnitClient:
             timeout=60.0,
         )
         return r.stdout.replace(b"\x00", b"").decode("utf-8", errors="replace")
+
+    def get_car_config(self) -> dict[str, Any]:
+        """Read NBTevo firmware version, saved gateway-ip.txt, and ID5 app config files."""
+        r = self.omap_exec(
+            "echo '===FW==='; cat /opt/sys/etc/nbt_version.txt 2>/dev/null; echo ''; "
+            "echo '===GW==='; cat /var/opt/hmi/data/ID5/gateway-ip.txt 2>/dev/null; echo ''; "
+            "echo '===FILES==='; ls -1 /var/opt/hmi/data/ID5 2>/dev/null"
+        )
+        text = r.stdout.decode("utf-8", errors="replace")
+        fw = ""
+        gw = ""
+        files: list[str] = []
+        section = None
+        for line in text.splitlines():
+            if line in ("===FW===", "===GW===", "===FILES==="):
+                section = line
+                continue
+            val = line.strip()
+            if not val:
+                continue
+            if section == "===FW===" and not fw:
+                fw = val
+            elif section == "===GW===" and not gw:
+                gw = val
+            elif section == "===FILES===":
+                files.append(val)
+        return {
+            "firmware": fw or None,
+            "gateway_ip": gw or None,
+            "id5_files": files,
+        }
+
+    def set_gateway_ip(self, ip: str | None) -> dict[str, Any]:
+        """Write or remove /var/opt/hmi/data/ID5/gateway-ip.txt on hu-omap."""
+        path = "/var/opt/hmi/data/ID5/gateway-ip.txt"
+        if not ip or not ip.strip():
+            r = self.omap_exec(f"rm -f {path}")
+            if r.returncode != 0:
+                raise HeadUnitError(r.stderr.decode("utf-8", errors="replace").strip() or "Failed to clear gateway-ip.txt")
+            return {"gateway_ip": None}
+        clean = ip.strip()
+        if not all(c in "0123456789." for c in clean) or clean.count(".") != 3:
+            raise HeadUnitError(f"Invalid IPv4 address: {clean}")
+        r = self.omap_exec(f"mkdir -p /var/opt/hmi/data/ID5 && echo {shlex.quote(clean)} > {path} && cat {path}")
+        if r.returncode != 0:
+            raise HeadUnitError(r.stderr.decode("utf-8", errors="replace").strip() or "Failed to write gateway-ip.txt")
+        return {"gateway_ip": r.stdout.decode("utf-8", errors="replace").strip()}

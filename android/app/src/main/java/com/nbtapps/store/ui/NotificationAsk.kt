@@ -4,6 +4,7 @@ package com.nbtapps.store.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -23,7 +24,10 @@ fun rememberNotificationAsk(then: () -> Unit): () -> Unit {
     val current by rememberUpdatedState(then)
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { current() }
     return {
-        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+        if (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
             current()
         } else {
             ask.launch(Manifest.permission.POST_NOTIFICATIONS)

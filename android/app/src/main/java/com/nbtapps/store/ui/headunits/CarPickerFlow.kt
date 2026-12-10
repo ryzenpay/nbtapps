@@ -6,6 +6,7 @@ import android.Manifest
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -61,7 +62,9 @@ fun CarPickerFlow(
     val context = LocalContext.current
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        refusedForGood = !granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT) == false
+        refusedForGood = !granted &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            activity?.shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT) == false
         viewModel.refresh()
     }
     val page = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { viewModel.refresh() }
@@ -86,7 +89,9 @@ fun CarPickerFlow(
         onSelect = onPick,
         onAction = { action ->
             when (action) {
-                CarPickerAction.ALLOW -> permission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                CarPickerAction.ALLOW -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    permission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                }
                 CarPickerAction.SWITCH_ON -> page.open(switchOnIntent())
                 CarPickerAction.BLUETOOTH_SETTINGS -> page.open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                 CarPickerAction.APP_SETTINGS ->

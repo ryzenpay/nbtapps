@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import com.nbtapps.store.MainActivity
@@ -102,7 +103,11 @@ class JobService : Service() {
             return START_NOT_STICKY
         }
         val tap = Tap(ForegroundWork.terminalToOpen(shell), ForegroundWork.sshAccessToOpen(shell, port.state.value))
-        startForeground(NOTIFICATION_ID, notification(now, tap), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIFICATION_ID, notification(now, tap), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification(now, tap))
+        }
         unseen = !notificationsAllowed(this)
         if (!watching) {
             watching = true
@@ -203,7 +208,8 @@ class JobService : Service() {
         private var unseen = false
 
         private fun notificationsAllowed(context: Context): Boolean =
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
         /**
          * Posts the notification again where Android dropped it and notifications are allowed now ([ForegroundWork.postAgain]):

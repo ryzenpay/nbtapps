@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.IntentCompat
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -24,10 +26,15 @@ import kotlinx.coroutines.withContext
 /** Reads an APK's package name, version code and certificate with Android's own parser, without installing it. */
 class PackageManagerApkInspector(private val context: Context) : ApkInspector {
     override fun inspect(apk: File): ApkFacts? {
-        val info = context.packageManager.getPackageArchiveInfo(
-            apk.path,
-            PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
-        ) ?: return null
+        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageArchiveInfo(
+                apk.path,
+                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
+        } ?: return null
         return ApkFacts(info.packageName, info.longVersionCode, info.certSha256())
     }
 }
@@ -81,8 +88,12 @@ class SessionApkInstaller @Inject constructor(
                 setAppPackageName(context.packageName)
                 setSize(apk.length())
                 setInstallReason(PackageManager.INSTALL_REASON_USER)
-                setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setPackageSource(PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
             }
             val id = installer.createSession(params)
             val session = installer.openSession(id)
@@ -93,11 +104,12 @@ class SessionApkInstaller @Inject constructor(
                 }
                 // Android fills its answer into this intent, so it has to be mutable; it names this app's own
                 // receiver and nothing else can be sent it.
+                val mutableFlag = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
                 val answer = PendingIntent.getBroadcast(
                     context,
                     id,
                     Intent(context, InstallResultReceiver::class.java),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                    PendingIntent.FLAG_UPDATE_CURRENT or mutableFlag,
                 )
                 session.commit(answer.intentSender)
             } catch (e: Exception) {
@@ -118,7 +130,7 @@ class SessionApkInstaller @Inject constructor(
     fun onResult(intent: Intent) {
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                confirmation.value = intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                confirmation.value = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                 answers.tryEmit(InstallEvent.NeedsUser)
             }
             PackageInstaller.STATUS_SUCCESS -> answers.tryEmit(InstallEvent.Done)

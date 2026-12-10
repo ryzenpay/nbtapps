@@ -3,6 +3,7 @@
 package com.nbtapps.store.ui.detail
 
 import android.Manifest
+import android.os.Build
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -121,7 +122,11 @@ fun HeadUnitDetailScreen(
                 unit,
                 uiState,
                 viewModel,
-                onAllowBluetooth = { permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) },
+                onAllowBluetooth = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                    }
+                },
                 onPair = { onPair(unit.id) },
             )
             uiState.job?.let { JobCard(it, onOpenJob) }

@@ -17,10 +17,15 @@ internal fun PackageInfo.certSha256(): String? {
 
 /** The copy of the app that is running, as Android has it. */
 fun installedApp(context: Context): InstalledApp {
-    val info = context.packageManager.getPackageInfo(
-        context.packageName,
-        PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
-    )
+    val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
+        )
+    } else {
+        @Suppress("DEPRECATION")
+        context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+    }
     return InstalledApp(
         packageName = context.packageName,
         versionCode = info.longVersionCode,

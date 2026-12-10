@@ -54,7 +54,7 @@ android {
 
     defaultConfig {
         applicationId = "com.nbtapps.store"
-        minSdk = 33
+        minSdk = 28
         targetSdk = 37
         versionCode = appVersionCode
         versionName = appVersion

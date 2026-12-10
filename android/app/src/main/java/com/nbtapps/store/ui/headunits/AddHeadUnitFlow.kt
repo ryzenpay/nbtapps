@@ -3,6 +3,7 @@
 package com.nbtapps.store.ui.headunits
 
 import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -40,7 +41,11 @@ fun AddHeadUnitFlow(
         AddHeadUnitDialog(
             bluetooth = uiState.bluetooth,
             takesAddress = uiState.takesAddress,
-            onAllowBluetooth = { permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) },
+            onAllowBluetooth = {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                }
+            },
             onDismiss = onDismiss,
             onConfirm = { form -> viewModel.addHeadUnit(form, onAdded) },
         )

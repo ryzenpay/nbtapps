@@ -3,6 +3,7 @@
 package com.nbtapps.store.ui.spptest
 
 import android.Manifest
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -87,7 +88,13 @@ fun SppTestScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (!uiState.permissionGranted) {
-                PermissionCard(onAllow = { permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT) })
+                PermissionCard(
+                    onAllow = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            permissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                        }
+                    },
+                )
                 return@Column
             }
             DeviceCard(uiState.devices, uiState.selectedAddress, viewModel::selectDevice)

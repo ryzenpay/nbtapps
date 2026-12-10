@@ -14,6 +14,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import com.nbtapps.store.model.PairedDevice
 import com.nbtapps.store.model.isCarClass
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -114,7 +116,10 @@ class AndroidPhoneBluetooth @Inject constructor(
 
     override fun access(): BluetoothAccess {
         val adapter = adapter ?: return BluetoothAccess.MISSING
-        if (context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
             return BluetoothAccess.NOT_ALLOWED
         }
         return if (adapter.isEnabled) BluetoothAccess.ON else BluetoothAccess.OFF
@@ -208,7 +213,7 @@ class AndroidPhoneBluetooth @Inject constructor(
             addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
         }
         // Not exported: the system's broadcasts still come, and no other app's do.
-        context.registerReceiver(changes, filter, Context.RECEIVER_NOT_EXPORTED)
+        ContextCompat.registerReceiver(context, changes, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     /** Asks the system for the proxies not yet had nor asked for. They come later, to [proxyListener]. */

@@ -156,86 +156,99 @@ private fun CatalogueContent(
             )
         },
     ) { padding ->
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            if (unit != null) {
-                AgentText.restart(unit.restartNeeded)?.let { need ->
-                    HeadUnitBanner("$need what was installed on ${unit.name}.", R.drawable.ic_restart, onOpenHeadUnit = { onOpenHeadUnit(unit.headUnitId) })
+        PullToRefreshBox(
+            // The first load has its own spinner in the list.
+            isRefreshing = uiState.refreshing && uiState.loaded,
+            onRefresh = onRefresh,
+            modifier = Modifier.padding(padding).fillMaxSize(),
+        ) {
+            // Always a scrollable list, so pull-to-refresh also works on the empty and error states,
+            // and the search bar and filters scroll away with the list on small screens.
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                if (unit != null) {
+                    AgentText.restart(unit.restartNeeded)?.let { need ->
+                        item(key = "head-unit-restart") {
+                            HeadUnitBanner("$need what was installed on ${unit.name}.", R.drawable.ic_restart, onOpenHeadUnit = { onOpenHeadUnit(unit.headUnitId) })
+                        }
+                    }
+                    if (unit.openChecks > 0) {
+                        item(key = "head-unit-checks") {
+                            HeadUnitBanner(checksLine(unit.openChecks, unit.name), R.drawable.ic_head_unit, onOpenHeadUnit = { onOpenHeadUnit(unit.headUnitId) })
+                        }
+                    }
                 }
-                if (unit.openChecks > 0) {
-                    HeadUnitBanner(checksLine(unit.openChecks, unit.name), R.drawable.ic_head_unit, onOpenHeadUnit = { onOpenHeadUnit(unit.headUnitId) })
+                item(key = "search") {
+                    OutlinedTextField(
+                        value = uiState.query,
+                        onValueChange = onQueryChange,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        placeholder = { Text("Search packages") },
+                        singleLine = true,
+                    )
                 }
-            }
-            OutlinedTextField(
-                value = uiState.query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = { Text("Search packages") },
-                singleLine = true,
-            )
-            if (uiState.categories.isNotEmpty() || unit != null) {
-                FilterRow(uiState, onSelectFilter)
-            }
-            if (unit != null && !unit.live && uiState.loaded) SavedListLine(unit)
-            if (uiState.refreshingHeadUnit && unit != null) {
-                Text(
-                    "Refreshing the catalogue and ${unit.name}…",
-                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            PullToRefreshBox(
-                // The first load has its own spinner in the list.
-                isRefreshing = uiState.refreshing && uiState.loaded,
-                onRefresh = onRefresh,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                // Always a scrollable list, so pull-to-refresh also works on the empty and error states.
-                LazyColumn(Modifier.fillMaxSize(), state = listState) {
-                    onSetUp?.let { setUp -> item(key = "set-up") { SetUpBanner(onSetUp = setUp) } }
-                    val message = uiState.emptyMessage()
-                    when {
-                        !uiState.loaded && uiState.error == null -> item {
-                            Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator()
+                if (uiState.categories.isNotEmpty() || unit != null) {
+                    item(key = "filters") {
+                        FilterRow(uiState, onSelectFilter)
+                    }
+                }
+                if (unit != null && !unit.live && uiState.loaded) {
+                    item(key = "saved-list") {
+                        SavedListLine(unit)
+                    }
+                }
+                if (uiState.refreshingHeadUnit && unit != null) {
+                    item(key = "refreshing-head-unit") {
+                        Text(
+                            "Refreshing the catalogue and ${unit.name}…",
+                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                onSetUp?.let { setUp -> item(key = "set-up") { SetUpBanner(onSetUp = setUp) } }
+                val message = uiState.emptyMessage()
+                when {
+                    !uiState.loaded && uiState.error == null -> item {
+                        Box(Modifier.fillParentMaxWidth().padding(vertical = 48.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                    message != null -> item {
+                        Message(message, Modifier.fillParentMaxWidth().padding(vertical = 48.dp), onRetry = onRefresh.takeIf { !uiState.loaded })
+                    }
+                    else -> {
+                        uiState.error?.let { error -> item { RefreshError("Couldn't refresh: $error") } }
+                        uiState.appUpdate?.let { update ->
+                            item(key = "app-update") { AppUpdateCard(update, onUpdate = onUpdateApp) }
+                        }
+                        if (unit != null) {
+                            uiState.headUnitError?.let { error -> item { RefreshError("Couldn't refresh ${unit.name}: $error") } }
+                            uiState.agentUpdate?.let { update ->
+                                item(key = "agent-update") {
+                                    AgentUpdateCard(update, unit.name, onOpen = { onOpenPackage(AGENT_PACKAGE_ID) })
+                                }
                             }
                         }
-                        message != null -> item {
-                            Message(message, Modifier.fillParentMaxSize(), onRetry = onRefresh.takeIf { !uiState.loaded })
+                        uiState.sections.forEach { section ->
+                            sectionTitle(section.kind, uiState.filter)?.let { title ->
+                                item(key = "section-${section.kind.name}") {
+                                    SectionHeader(title, section.rows.size.takeIf { section.kind == CatalogueSection.Kind.UPDATES })
+                                }
+                            }
+                            items(section.rows, key = { it.pkg.id }) { row ->
+                                PackageRow(row, onClick = { onOpenPackage(row.pkg.id) })
+                            }
                         }
-                        else -> {
-                            uiState.error?.let { error -> item { RefreshError("Couldn't refresh: $error") } }
-                            uiState.appUpdate?.let { update ->
-                                item(key = "app-update") { AppUpdateCard(update, onUpdate = onUpdateApp) }
-                            }
-                            if (unit != null) {
-                                uiState.headUnitError?.let { error -> item { RefreshError("Couldn't refresh ${unit.name}: $error") } }
-                                uiState.agentUpdate?.let { update ->
-                                    item(key = "agent-update") {
-                                        AgentUpdateCard(update, unit.name, onOpen = { onOpenPackage(AGENT_PACKAGE_ID) })
-                                    }
-                                }
-                            }
-                            uiState.sections.forEach { section ->
-                                sectionTitle(section.kind, uiState.filter)?.let { title ->
-                                    item(key = "section-${section.kind.name}") {
-                                        SectionHeader(title, section.rows.size.takeIf { section.kind == CatalogueSection.Kind.UPDATES })
-                                    }
-                                }
-                                items(section.rows, key = { it.pkg.id }) { row ->
-                                    PackageRow(row, onClick = { onOpenPackage(row.pkg.id) })
-                                }
-                            }
-                            uiState.sourceName?.let { source ->
-                                item {
-                                    Text(
-                                        "Source: $source",
-                                        Modifier.fillMaxWidth().padding(16.dp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
+                        uiState.sourceName?.let { source ->
+                            item {
+                                Text(
+                                    "Source: $source",
+                                    Modifier.fillMaxWidth().padding(16.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
                         }
                     }

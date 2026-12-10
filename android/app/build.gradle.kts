@@ -106,6 +106,12 @@ android {
         compose = true
     }
 
+    packaging {
+        dex {
+            useLegacyPackaging = true
+        }
+    }
+
 
     // On CI (GitHub Actions sets CI), lint leaves out the checks that look up the newest Gradle and library
     // versions on the internet: their findings change whenever something is published, not when this repo does.

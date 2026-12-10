@@ -18,6 +18,9 @@ captures/
 # What tools/build_release.sh and tools/sign.sh leave
 /release/
 
+# Local bundled catalogue snapshot (downloaded from catalogue.nbtapps.com)
+app/src/release/assets/catalogue/bundled/
+
 # Signing
 *.jks
 *.keystore
